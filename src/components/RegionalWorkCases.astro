@@ -4,3 +4,30 @@ const {district,neighborhood,serviceSlug,serviceName}=Astro.props;
 const cases=serviceSlug?casesForService(serviceSlug):casesForRegion(district,neighborhood);
 ---
 {cases.length>0&&<section class="section"><div class="wrap"><div class="section-head"><h2>{serviceName??neighborhood??district} 실제 작업 사례</h2></div><div class="local-guide-grid">{cases.map(c=><article class="local-guide-card"><h3>{c.title}</h3><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">{[{label:'작업 전',src:c.before},{label:'작업 후',src:c.after}].map(p=><figure style="margin:0"><img src={p.src} alt={c.title+' '+p.label} width="640" height="400" loading="lazy" decoding="async" style="width:100%;height:auto;aspect-ratio:16/10;object-fit:cover"/><figcaption>{p.label}</figcaption></figure>)}</div><p>{c.summary}</p>{!serviceSlug&&<a href={'/services/'+c.service}>관련 수거 서비스 →</a>}{!neighborhood&&<p><a href={'/busan/'+encodeURIComponent(c.district)+'/'+encodeURIComponent(c.neighborhood)}>{c.neighborhood} 지역 안내 →</a></p>}</article>)}</div></div></section>}
+
+<section class="section" data-live-cases data-district={district||''} data-neighborhood={neighborhood||''} data-service={serviceSlug||''} hidden>
+<div class="wrap"><div class="section-head"><h2>{serviceName??neighborhood??district??'부산폐기물'} 최신 작업 사례</h2></div><div class="local-guide-grid" data-live-list></div></div>
+</section>
+<style>[data-live-cases][hidden]{display:none!important}</style>
+<script>
+import {fetchPublishedCases,getPhotoUrl} from '../data/remoteWorkCases';
+async function renderCases(){
+ const sections=[...document.querySelectorAll<HTMLElement>('[data-live-cases]')];if(!sections.length)return;
+ const cases=await fetchPublishedCases();
+ for(const section of sections){
+ const list=section.querySelector('[data-live-list]');if(!list)continue;
+ const rows=cases.filter(c=>(!section.dataset.district||c.district===section.dataset.district)&&(!section.dataset.neighborhood||c.neighborhood===section.dataset.neighborhood)&&(!section.dataset.service||c.service===section.dataset.service)).slice(0,6);
+ const cards=await Promise.all(rows.map(async c=>{try{
+ const urls=await Promise.all([getPhotoUrl(c.before_path),getPhotoUrl(c.after_path)]);
+ const article=document.createElement('article');article.className='local-guide-card';
+ const h=document.createElement('h3');h.textContent=c.title;article.append(h);
+ const photos=document.createElement('div');photos.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px';
+ urls.forEach((url,i)=>{const figure=document.createElement('figure');figure.style.margin='0';const img=document.createElement('img');const label=i?'작업 후':'작업 전';img.src=url;img.alt=c.title+' '+label;img.width=640;img.height=400;img.decoding='async';img.style.cssText='width:100%;height:auto;aspect-ratio:16/10;object-fit:cover';const caption=document.createElement('figcaption');caption.textContent=label;figure.append(img,caption);photos.append(figure);});article.append(photos);
+ const p=document.createElement('p');p.textContent=c.summary;article.append(p);
+ const a=document.createElement('a');a.href='/busan/'+encodeURIComponent(c.district)+'/'+encodeURIComponent(c.neighborhood);a.textContent=c.neighborhood+' 지역 안내 →';article.append(a);return article;
+ }catch{return null;}}));
+ list.replaceChildren(...cards.filter((c):c is HTMLElement=>c!==null));section.hidden=!list.childElementCount;
+ }
+}
+renderCases().catch(()=>{});
+</script>
