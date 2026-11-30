@@ -29,3 +29,23 @@
 
 /* Small-screen quote form: avoid clipped select labels and cramped actions */
 @media(max-width:480px){.quote-form-grid{grid-template-columns:minmax(0,1fr);gap:14px}.quote-form select,.quote-form textarea{font-size:16px;min-width:0;padding:13px}.quote-form-head{flex-wrap:wrap;gap:5px}.quote-form-head small{max-width:none;text-align:left}.quote-actions{display:grid;grid-template-columns:minmax(0,1fr)}.quote-actions .btn{width:100%;text-align:center;justify-content:center}.quote-result pre{font-size:13px;line-height:1.8}}
+
+
+/* Mobile consultation and regional navigation refinements */
+@media(max-width:760px){
+  .mobile-fixed{padding:10px max(12px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));gap:10px;border-top:1px solid #dce6f2;box-shadow:0 -6px 24px #001c401a}
+  .mobile-fixed a{display:flex;align-items:center;justify-content:center;min-height:48px;padding:10px 6px;border-radius:12px;font-size:15px;line-height:1.4}
+  .footer{padding-bottom:calc(112px + env(safe-area-inset-bottom))}
+  html{scroll-padding-bottom:calc(82px + env(safe-area-inset-bottom))}
+  .district-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .district-grid a{min-width:0;min-height:48px;align-items:center;gap:6px;padding:12px;font-size:13px;border:1px solid #dce8f6;border-radius:12px;overflow-wrap:anywhere}
+  .district-grid a span{flex-shrink:0}
+  .service-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .service-card{min-width:0}
+  .service-card strong{font-size:14px;line-height:1.5;word-break:keep-all}
+  .service-card small{font-size:12px;line-height:1.5}
+  .regional-services .service-card{border:1px solid #dce8f6;padding:18px 8px}
+  .hero-ctas .btn,.contact-buttons .btn{min-height:44px}
+  .mobile-nav{max-height:calc(100dvh - 65px - 76px - env(safe-area-inset-bottom))}
+  .region-search input{font-size:16px}
+}
