@@ -63,8 +63,16 @@ else {
  const login=[...admin.html.matchAll(/<form\b[^>]*>/gi)].map(m=>attrs(m[0])).find(m=>m.id==='admin-login');
  if(!login||login.method?.toLowerCase()!=='post')errors.push('Admin login must use POST');
 }
+const detail=pages.get('/works/detail');
+if(!detail)errors.push('Missing work detail viewer');
+else {
+ const meta=[...detail.html.matchAll(/<meta\b[^>]*>/gi)].map(m=>attrs(m[0])).filter(m=>m.name==='robots');
+ if(meta.length!==1||!meta[0].content?.split(',').map(x=>x.trim()).includes('noindex'))errors.push('Client-only work detail viewer must be noindex');
+ if(!/\bid=["']case-detail["']/.test(detail.html))errors.push('Missing detail content container');
+}
 const sitemap=new Set();
 for(const file of files.filter(p=>/sitemap-\d+\.xml$/.test(p))){const xml=await readFile(file,'utf8');for(const m of xml.matchAll(/<loc>([^]*?)<\/loc>/g)){const u=new URL(decode(m[1]));if(u.origin!==origin)errors.push('Sitemap wrong origin '+u.href);sitemap.add(key(u.pathname));}}
+if(sitemap.has('/works/detail'))errors.push('Client-only detail viewer must not appear in sitemap');
 if(sitemap.has('/admin'))errors.push('Admin page must not appear in sitemap');
 for(const p of expected)if(!sitemap.has(p))errors.push('Sitemap missing '+p);
 for(const p of sitemap)if(!expected.includes(p))errors.push('Sitemap unexpected '+p);
