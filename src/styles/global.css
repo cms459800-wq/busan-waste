@@ -69,3 +69,25 @@
  .district-grid a{padding:10px 8px;font-size:12px}
  .quote-form{padding:15px}
 }
+
+/* Compact regional directory and mobile consultation layout */
+#regional-guide .local-guide-card h3{margin:0 0 12px;line-height:1.55}
+#regional-guide .local-guide-card h3 a{display:block;color:#0759d5}
+#regional-guide .district-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}
+#regional-guide .district-grid a{display:flex;justify-content:space-between;align-items:center;min-height:44px;padding:9px;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+#regional-guide .district-grid a span{flex-shrink:0}
+@media(max-width:760px){
+ #regional-guide.section,#waste-guide.section{padding-block:36px}
+ #regional-guide .local-guide-grid{gap:10px;margin:16px 0}
+ #regional-guide .local-guide-card{padding:13px}
+ #regional-guide .local-guide-card h3{font-size:15px;margin-bottom:8px}
+ #regional-guide .district-grid a{min-height:44px}
+ #waste-guide .local-guide-card h3{margin:0 0 8px;line-height:1.5}
+ #waste-guide .local-guide-card p{margin:6px 0}
+ .hero-content h1{font-size:clamp(30px,8vw,46px);line-height:1.25;word-break:keep-all}
+ .hero-content .hero-desc{font-size:14px;line-height:1.75;word-break:keep-all}
+ .hero-content .hero-ctas{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;max-width:360px}
+ .hero-content .hero-ctas .btn{width:100%;min-height:48px;justify-content:center}
+ .quote-form label{line-height:1.6}
+ .quote-submit{min-height:48px}
+}
