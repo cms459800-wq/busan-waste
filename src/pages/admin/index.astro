@@ -1,0 +1,51 @@
+---
+import Base from '../../layouts/Base.astro';
+const url='https://jlbwesajxfeeqvsstpmh.supabase.co';
+const key=import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY || '';
+---
+<Base title="관리자 로그인 | 부산폐기물" description="부산폐기물 작업 사례 관리자 전용 로그인" noindex={true}>
+<main id="main-content" class="admin-shell" data-url={url} data-key={key}>
+<a href="/">← 홈페이지</a>
+<h1>부산폐기물 관리자</h1>
+<p>현장 작업 사례 관리</p>
+<form id="admin-login">
+<label>이메일<input name="email" type="email" autocomplete="username" required /></label>
+<label>비밀번호<input name="password" type="password" autocomplete="current-password" required /></label>
+<button type="submit">로그인</button>
+</form>
+<p id="admin-status" role="status" aria-live="polite"></p>
+<section id="admin-panel" hidden>
+<h2>작업 사례 관리</h2><p>관리자 권한이 확인되었습니다. 작업 사례 편집 기능은 준비 중입니다.</p>
+<button id="admin-logout" type="button">로그아웃</button>
+</section>
+</main>
+</Base>
+<style>
+.admin-shell{max-width:520px;margin:40px auto;padding:24px;border:1px solid #dbe4ef;border-radius:20px;background:#fff;color:#14243a}
+.admin-shell h1{font-size:clamp(24px,5vw,32px);margin:24px 0 8px}
+form{display:grid;gap:16px;margin-top:24px}label{display:grid;gap:6px;font-weight:700}input{width:100%;box-sizing:border-box;padding:14px;border:1px solid #a9b9cb;border-radius:10px;font-size:16px}button{min-height:48px;border:0;border-radius:10px;background:#0759d5;color:white;font-size:16px;font-weight:700;padding:12px;cursor:pointer}button:disabled{opacity:.6}#admin-status{overflow-wrap:anywhere} [hidden]{display:none!important}@media(max-width:560px){.admin-shell{margin:16px;padding:20px}}
+</style>
+<script>
+const root=document.querySelector<HTMLElement>('.admin-shell')!;
+const form=document.querySelector<HTMLFormElement>('#admin-login')!;
+const status=document.querySelector<HTMLElement>('#admin-status')!;
+const panel=document.querySelector<HTMLElement>('#admin-panel')!;
+const submit=form.querySelector<HTMLButtonElement>('button')!;
+const url=root.dataset.url||'',key=root.dataset.key||'';
+let token='';
+const reset=()=>{token='';panel.hidden=true;form.hidden=false;form.reset()};
+if(!key){submit.disabled=true;status.textContent='관리자 연결 설정이 아직 완료되지 않았습니다.'}
+form.addEventListener('submit',async e=>{
+e.preventDefault();if(!key)return;submit.disabled=true;status.textContent='관리자 권한 확인 중…';
+try{
+const data=new FormData(form);
+const response=await fetch(url+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({email:data.get('email'),password:data.get('password')})});
+if(!response.ok)throw new Error('login');
+const session=await response.json();token=session.access_token;
+const check=await fetch(url+'/rest/v1/waste_admins?select=user_id&limit=1',{headers:{apikey:key,Authorization:'Bearer '+token}});
+if(!check.ok||!(await check.json()).length)throw new Error('permission');
+form.reset();form.hidden=true;panel.hidden=false;status.textContent='관리자 인증 완료';
+}catch{if(token){await fetch(url+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey:key,Authorization:'Bearer '+token}}).catch(()=>{});}reset();status.textContent='로그인 정보 또는 관리자 권한을 확인해 주세요.'}finally{submit.disabled=false}
+});
+document.querySelector('#admin-logout')!.addEventListener('click',async()=>{const previous=token;reset();status.textContent='로그아웃되었습니다.';if(previous)await fetch(url+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey:key,Authorization:'Bearer '+previous}}).catch(()=>{});});
+</script>
