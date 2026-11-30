@@ -5,7 +5,7 @@ const key=import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY || "sb_publishable_a47
 const headers={apikey:key};
 export type RemoteCase={id:string;title:string;district:string;neighborhood:string;service:string;summary:string;before_path:string;after_path:string};
 const validPath=(id:string,path:unknown,kind:string)=>typeof path==='string'&&(path===id+'/'+kind+'.webp'||(path.startsWith(id+'/'+kind+'-')&&/^[0-9a-f-]{36}\/(before|after)-[0-9a-f-]{36}\.webp$/.test(path)));
-export async function fetchPublishedCases(filters:{id?:string;district?:string;neighborhood?:string;service?:string;limit?:number;offset?:number}={}):Promise<RemoteCase[]>{
+async function fetchPublishedCasePage(filters:{id?:string;district?:string;neighborhood?:string;service?:string;limit?:number;offset?:number}={}):Promise<{rows:RemoteCase[];rawCount:number}>{
  const params=new URLSearchParams({select:'id,title,district,neighborhood,service,summary,before_path,after_path',published:'eq.true',order:'created_at.desc,id.desc',limit:String(Math.min(100,Math.max(1,filters.limit??100)))});
  if(filters.offset!==undefined)params.set('offset',String(Math.max(0,Math.floor(filters.offset))));
  for(const field of ['id','district','neighborhood','service'] as const){if(filters[field])params.set(field,'eq.'+filters[field]);}
@@ -13,7 +13,7 @@ export async function fetchPublishedCases(filters:{id?:string;district?:string;n
  if(!r.ok)throw new Error('공개 작업 사례 조회 실패');
  const rows=await r.json();
  if(!Array.isArray(rows))throw new Error('잘못된 응답');
- return rows.filter(c=>c&&typeof c.id==='string'&&/^[0-9a-f-]{36}$/.test(c.id)&&typeof c.title==='string'&&c.title.trim()&&typeof c.summary==='string'&&c.summary.trim()&&districts.includes(c.district)&&neighborhoods[c.district]?.includes(c.neighborhood)&&services.some(s=>s.slug===c.service)&&validPath(c.id,c.before_path,'before')&&validPath(c.id,c.after_path,'after'));
+ return {rawCount:rows.length,rows:rows.filter(c=>c&&typeof c.id==='string'&&/^[0-9a-f-]{36}$/.test(c.id)&&typeof c.title==='string'&&c.title.trim()&&typeof c.summary==='string'&&c.summary.trim()&&districts.includes(c.district)&&neighborhoods[c.district]?.includes(c.neighborhood)&&services.some(s=>s.slug===c.service)&&validPath(c.id,c.before_path,'before')&&validPath(c.id,c.after_path,'after'))};
 }
 export async function getPhotoUrl(path:string):Promise<string>{
  if(!/^[0-9a-f-]{36}\/(before|after)(-[0-9a-f-]{36})?\.webp$/.test(path))throw new Error('잘못된 사진 경로');
@@ -28,3 +28,6 @@ export async function fetchPublishedCase(id:string):Promise<RemoteCase|null>{
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))return null;
  const rows=await fetchPublishedCases({id,limit:1});return rows[0]??null;
 }
+
+export async function fetchPublishedCases(filters:Parameters<typeof fetchPublishedCasePage>[0]={}):Promise<RemoteCase[]>{return (await fetchPublishedCasePage(filters)).rows;}
+export {fetchPublishedCasePage};
