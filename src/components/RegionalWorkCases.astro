@@ -13,10 +13,9 @@ const cases=serviceSlug?casesForService(serviceSlug):casesForRegion(district,nei
 import {fetchPublishedCases,getPhotoUrl} from '../data/remoteWorkCases';
 async function renderCases(){
  const sections=[...document.querySelectorAll<HTMLElement>('[data-live-cases]')];if(!sections.length)return;
- const cases=await fetchPublishedCases();
  for(const section of sections){
  const list=section.querySelector('[data-live-list]');if(!list)continue;
- const rows=cases.filter(c=>(!section.dataset.district||c.district===section.dataset.district)&&(!section.dataset.neighborhood||c.neighborhood===section.dataset.neighborhood)&&(!section.dataset.service||c.service===section.dataset.service)).slice(0,6);
+ const rows=await fetchPublishedCases({district:section.dataset.district,neighborhood:section.dataset.neighborhood,service:section.dataset.service,limit:6});
  const cards=await Promise.all(rows.map(async c=>{try{
  const urls=await Promise.all([getPhotoUrl(c.before_path),getPhotoUrl(c.after_path)]);
  const article=document.createElement('article');article.className='local-guide-card';
