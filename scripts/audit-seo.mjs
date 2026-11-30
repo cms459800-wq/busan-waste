@@ -1,0 +1,45 @@
+import { readdir, readFile, stat } from 'node:fs/promises';
+import { resolve, relative, sep } from 'node:path';
+const root=resolve('dist');
+const origin='https://www.xn--ok0bl1wxvbj3ep16a.com';
+const errors=[], warnings=[], titles=new Map(), descriptions=new Map(), pages=new Map();
+async function walk(dir){const out=[];for(const e of await readdir(dir,{withFileTypes:true})){const p=resolve(dir,e.name);if(e.isDirectory())out.push(...await walk(p));else out.push(p);}return out;}
+const decode=s=>s.replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>');
+const attrs=tag=>Object.fromEntries([...tag.matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map(m=>[m[1].toLowerCase(),decode(m[2]??m[3])]));
+const route=p=>'/'+relative(root,p).split(sep).join('/').replace(/(^|\/)index\.html$/,'$1');
+const key=p=>decodeURIComponent(p).replace(/\/$/,'')||'/';
+const files=await walk(root);
+for(const file of files.filter(p=>p.endsWith('.html')&&!p.endsWith('/404.html'))){
+ const html=(await readFile(file,'utf8')).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<!--[^]*?-->/g,'');
+ const path=route(file), id=key(path);
+ pages.set(id,{html,path});
+ const title=decode(html.match(/<title[^>]*>([^]*?)<\/title>/i)?.[1]?.trim()??'');
+ const metas=[...html.matchAll(/<meta\b[^>]*>/gi)].map(m=>attrs(m[0]));
+ const desc=metas.filter(m=>m.name==='description');
+ const canon=[...html.matchAll(/<link\b[^>]*>/gi)].map(m=>attrs(m[0])).filter(m=>m.rel==='canonical');
+ for(const [label,value,map] of [['title',title,titles],['description',desc[0]?.content,descriptions]]){
+  if(!value)errors.push(path+' missing '+label);else if(map.has(value))errors.push(path+' duplicate '+label+' with '+map.get(value));else map.set(value,path);
+ }
+ if(desc.length!==1)errors.push(path+' description count '+desc.length);
+ if(canon.length!==1)errors.push(path+' canonical count '+canon.length);
+ else {try{const u=new URL(canon[0].href);if(u.origin!==origin||key(u.pathname)!==id||u.search||u.hash)errors.push(path+' canonical mismatch '+u.href);}catch{errors.push(path+' invalid canonical');}}
+ const h1=(html.match(/<h1\b/gi)??[]).length;if(h1!==1)errors.push(path+' H1 count '+h1);
+}
+for(const {html,path} of pages.values()){
+ for(const m of html.matchAll(/<a\b[^>]*>/gi)){
+  const href=attrs(m[0]).href;if(!href)continue;
+  let u;try{u=new URL(href,origin+path);}catch{errors.push(path+' invalid href '+href);continue;}
+  if(u.origin!==origin)continue;
+  const target=pages.get(key(u.pathname));
+  if(!target){const f=resolve(root,'.'+decodeURIComponent(u.pathname));if(!f.startsWith(root+sep)||!(await stat(f).catch(()=>null))?.isFile())errors.push(path+' broken link '+href);continue;}
+  if(u.hash){const fragment=decodeURIComponent(u.hash.slice(1));const ids=[...target.html.matchAll(/\bid\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map(x=>decode(x[1]??x[2]));if(!ids.includes(fragment))errors.push(path+' missing anchor '+href);}
+ }
+}
+const expected=[...pages.keys()].filter(p=>p==='/'||/^\/services\/[^/]+$/.test(p)||/^\/busan\/[^/]+(?:\/[^/]+)?$/.test(p));
+const sitemap=new Set();
+for(const file of files.filter(p=>/sitemap-\d+\.xml$/.test(p))){const xml=await readFile(file,'utf8');for(const m of xml.matchAll(/<loc>([^]*?)<\/loc>/g)){const u=new URL(decode(m[1]));if(u.origin!==origin)errors.push('Sitemap wrong origin '+u.href);sitemap.add(key(u.pathname));}}
+for(const p of expected)if(!sitemap.has(p))errors.push('Sitemap missing '+p);
+for(const p of sitemap)if(!expected.includes(p))errors.push('Sitemap unexpected '+p);
+if(expected.length!==129)warnings.push('Expected 129 core pages at current scope; found '+expected.length);
+console.log(JSON.stringify({htmlPages:pages.size,corePages:expected.length,sitemapUrls:sitemap.size,errors:[...new Set(errors)],warnings},null,2));
+if(errors.length)process.exitCode=1;
