@@ -1,6 +1,7 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { resolve, relative, sep } from 'node:path';
-const root=resolve('dist');
+const clientRoot=resolve('dist/client');
+const root=(await stat(resolve(clientRoot,'index.html')).catch(()=>null))?.isFile()?clientRoot:resolve('dist');
 const origin='https://www.xn--ok0bl1wxvbj3ep16a.com';
 const errors=[], warnings=[], titles=new Map(), descriptions=new Map(), pages=new Map();
 async function walk(dir){const out=[];for(const e of await readdir(dir,{withFileTypes:true})){const p=resolve(dir,e.name);if(e.isDirectory())out.push(...await walk(p));else out.push(p);}return out;}
