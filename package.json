@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "audit:seo": "node scripts/audit-seo.mjs",
+    "check:seo": "npm run build && npm run audit:seo"
   },
   "dependencies": {
     "astro": "^5.16.0",
