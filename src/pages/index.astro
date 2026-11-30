@@ -5,9 +5,7 @@ import Footer from '../components/Footer.astro';
 import QuickQuote from '../components/QuickQuote.astro';
 import {districts,services} from '../data/site';
 import {neighborhoods} from '../data/neighborhoods';
-// Publish only verified work records with permission to use both photos.
-const workCases: {title:string;district:string;neighborhood:string;service:string;before:string;after:string;summary:string}[]=[];
-const publishedCases=workCases.filter(c=>districts.includes(c.district)&&neighborhoods[c.district]?.includes(c.neighborhood)&&services.some(s=>s.slug===c.service)&&c.before.startsWith('/images/works/')&&c.after.startsWith('/images/works/')&&c.before!==c.after);
+import {publishedCases} from '../data/workCases';
 ---
 <Base title="부산폐기물 수거 | 부산 건설폐기물·인테리어 철거잔재 상담" description="부산폐기물 전문 상담. 부산건설폐기물, 인테리어폐기물, 철거잔재, 상가·사무실·창고 혼합폐기물. 부산진구·해운대구·사상구·강서구 등 부산 16개 구·군 수거 상담.">
 <style>
