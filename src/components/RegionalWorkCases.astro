@@ -19,7 +19,7 @@ async function renderCases(){
  const cards=await Promise.all(rows.map(async c=>{try{
  const urls=await Promise.all([getPhotoUrl(c.before_path),getPhotoUrl(c.after_path)]);
  const article=document.createElement('article');article.className='local-guide-card';
- const h=document.createElement('h3');h.textContent=c.title;article.append(h);
+ const h=document.createElement('h3');const detail=document.createElement('a');detail.href='/works/detail/?id='+encodeURIComponent(c.id);detail.textContent=c.title;h.append(detail);article.append(h);
  const photos=document.createElement('div');photos.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px';
  urls.forEach((url,i)=>{const figure=document.createElement('figure');figure.style.margin='0';const img=document.createElement('img');const label=i?'작업 후':'작업 전';img.src=url;img.alt=c.title+' '+label;img.width=640;img.height=400;img.decoding='async';img.style.cssText='width:100%;height:auto;aspect-ratio:16/10;object-fit:cover';const caption=document.createElement('figcaption');caption.textContent=label;figure.append(img,caption);photos.append(figure);});article.append(photos);
  const p=document.createElement('p');p.textContent=c.summary;article.append(p);
