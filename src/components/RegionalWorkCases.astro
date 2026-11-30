@@ -6,7 +6,7 @@ const cases=serviceSlug?casesForService(serviceSlug):casesForRegion(district,nei
 {cases.length>0&&<section class="section"><div class="wrap"><div class="section-head"><h2>{serviceName??neighborhood??district} 실제 작업 사례</h2></div><div class="local-guide-grid">{cases.map(c=><article class="local-guide-card"><h3>{c.title}</h3><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">{[{label:'작업 전',src:c.before},{label:'작업 후',src:c.after}].map(p=><figure style="margin:0"><img src={p.src} alt={c.title+' '+p.label} width="640" height="400" loading="lazy" decoding="async" style="width:100%;height:auto;aspect-ratio:16/10;object-fit:cover"/><figcaption>{p.label}</figcaption></figure>)}</div><p>{c.summary}</p>{!serviceSlug&&<a href={'/services/'+c.service}>관련 수거 서비스 →</a>}{!neighborhood&&<p><a href={'/busan/'+encodeURIComponent(c.district)+'/'+encodeURIComponent(c.neighborhood)}>{c.neighborhood} 지역 안내 →</a></p>}</article>)}</div></div></section>}
 
 <section class="section" data-live-cases data-district={district||''} data-neighborhood={neighborhood||''} data-service={serviceSlug||''} hidden>
-<div class="wrap"><div class="section-head"><h2>{serviceName??neighborhood??district??'부산폐기물'} 최신 작업 사례</h2></div><div class="local-guide-grid" data-live-list></div></div>
+<div class="wrap"><div class="section-head"><h2>{serviceName??neighborhood??district??'부산폐기물'} 최신 작업 사례</h2></div><div class="local-guide-grid" data-live-list></div><p><a href="/works/">전체 작업 사례 보기 →</a></p></div>
 </section>
 <style>[data-live-cases][hidden]{display:none!important}</style>
 <script>
@@ -24,6 +24,7 @@ async function renderCases(){
  const photos=document.createElement('div');photos.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px';
  urls.forEach((url,i)=>{const figure=document.createElement('figure');figure.style.margin='0';const img=document.createElement('img');const label=i?'작업 후':'작업 전';img.src=url;img.alt=c.title+' '+label;img.width=640;img.height=400;img.decoding='async';img.style.cssText='width:100%;height:auto;aspect-ratio:16/10;object-fit:cover';const caption=document.createElement('figcaption');caption.textContent=label;figure.append(img,caption);photos.append(figure);});article.append(photos);
  const p=document.createElement('p');p.textContent=c.summary;article.append(p);
+ const serviceLink=document.createElement('a');serviceLink.href='/services/'+encodeURIComponent(c.service)+'/';serviceLink.textContent='관련 폐기물 서비스 →';const links=document.createElement('p');links.append(serviceLink);article.append(links);
  const a=document.createElement('a');a.href='/busan/'+encodeURIComponent(c.district)+'/'+encodeURIComponent(c.neighborhood);a.textContent=c.neighborhood+' 지역 안내 →';article.append(a);return article;
  }catch{return null;}}));
  list.replaceChildren(...cards.filter((c):c is HTMLElement=>c!==null));section.hidden=!list.childElementCount;
