@@ -1,0 +1,26 @@
+---
+import Base from '../../layouts/Base.astro';
+import Header from '../../components/Header.astro';
+import Footer from '../../components/Footer.astro';
+---
+<Base title="현장 작업 상세 | 부산폐기물" description="공개된 부산폐기물 현장 작업 내용과 전후 사진 안내" noindex={true}>
+<Header/><main id="main-content"><section class="section"><div class="wrap"><p><a href="/works/">← 전체 작업 사례</a></p><h1 id="case-title">현장 작업 상세</h1><p id="case-status" role="status">작업 사례를 확인하는 중입니다.</p><article id="case-detail" hidden><p id="case-region"></p><div id="case-photos"></div><h2>현장 작업 내용</h2><p id="case-summary"></p><p><a id="case-area">지역 안내 →</a></p><p><a id="case-service">관련 서비스 →</a></p></article><p><a class="btn btn-blue" href="/#quick-quote">폐기물 수거 상담 →</a></p></div></section></main><Footer/>
+</Base>
+<style>#case-detail[hidden]{display:none!important}#case-photos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#case-photos :global(figure){margin:0}#case-photos :global(img){width:100%;height:auto;aspect-ratio:4/3;object-fit:contain;background:#f2f5f8}#case-summary{white-space:pre-wrap;overflow-wrap:anywhere}@media(max-width:480px){#case-photos{grid-template-columns:1fr}}</style>
+<script>
+import {fetchPublishedCase,getPhotoUrl} from '../../data/remoteWorkCases';
+const status=document.querySelector<HTMLElement>('#case-status')!;
+async function show(){
+const c=await fetchPublishedCase(new URLSearchParams(location.search).get('id')||'');
+if(!c){status.textContent='공개된 작업 사례를 찾을 수 없습니다.';return;}
+document.querySelector('#case-title')!.textContent=c.title;
+document.querySelector('#case-region')!.textContent=c.district+' '+c.neighborhood;
+document.querySelector('#case-summary')!.textContent=c.summary;
+(document.querySelector('#case-area') as HTMLAnchorElement).href='/busan/'+encodeURIComponent(c.district)+'/'+encodeURIComponent(c.neighborhood);
+(document.querySelector('#case-service') as HTMLAnchorElement).href='/services/'+encodeURIComponent(c.service);
+document.querySelector<HTMLElement>('#case-detail')!.hidden=false;status.textContent='';
+const photos=document.querySelector('#case-photos')!;
+await Promise.all([c.before_path,c.after_path].map(async(path,i)=>{const figure=document.createElement('figure');photos.append(figure);const label=i?'작업 후':'작업 전';try{const img=document.createElement('img');img.src=await getPhotoUrl(path);img.alt=c.title+' '+label;img.width=640;img.height=480;figure.append(img);}catch{figure.textContent='사진을 불러오지 못했습니다.';}const caption=document.createElement('figcaption');caption.textContent=label;figure.append(caption);}));
+}
+show().catch(()=>{status.textContent='작업 사례를 불러오지 못했습니다. 다시 시도해 주세요.';});
+</script>
