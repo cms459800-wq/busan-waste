@@ -17,7 +17,7 @@ const key=import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY || "sb_publishable_a47
 </form>
 <p id="admin-status" role="status" aria-live="polite"></p>
 <section id="admin-panel" hidden>
-<h2>작업 사례 관리</h2><p>등록된 작업 사례를 확인할 수 있습니다.</p><button id="admin-refresh" type="button">목록 새로고침</button><p id="case-count" role="status"></p><ul id="case-list"></ul><h2>신규 작업 사례 등록</h2><form id="case-create"><label>작업 제목<input name="title" maxlength="150" required /></label><label>구·군<select name="district" required>{districts.map(d=><option value={d}>{d}</option>)}</select></label><label>동·읍·면<select name="neighborhood" required></select></label><label>서비스<select name="service" required>{services.map(s=><option value={s.slug}>{s.name}</option>)}</select></label><label>작업 내용<textarea name="summary" maxlength="5000" rows="5" required></textarea></label><button type="submit">비공개 사례 저장</button><p id="create-status" role="status"></p></form>
+<h2>작업 사례 관리</h2><p>등록된 작업 사례를 확인할 수 있습니다.</p><button id="admin-refresh" type="button">목록 새로고침</button><p id="case-count" role="status"></p><ul id="case-list"></ul><h2>신규 작업 사례 등록</h2><form id="case-create"><label>작업 제목<input name="title" maxlength="150" required /></label><label>구·군<select name="district" required>{districts.map(d=><option value={d}>{d}</option>)}</select></label><label>동·읍·면<select name="neighborhood" required></select></label><label>서비스<select name="service" required>{services.map(s=><option value={s.slug}>{s.name}</option>)}</select></label><label>작업 내용<textarea name="summary" maxlength="5000" rows="5" required></textarea></label><label>작업 전 사진<input name="before" type="file" accept="image/jpeg,image/png,image/webp" required /></label><label>작업 후 사진<input name="after" type="file" accept="image/jpeg,image/png,image/webp" required /></label><p>사진은 최대 1600px WebP로 변환하여 저장합니다.</p><button type="submit">사진과 비공개 사례 저장</button><p id="create-status" role="status"></p></form>
 <button id="admin-logout" type="button">로그아웃</button>
 </section>
 </main>
@@ -42,14 +42,24 @@ const regions=JSON.parse(root.dataset.neighborhoods||'{}');
 const createStatus=document.querySelector<HTMLElement>('#create-status')!;
 function syncNeighborhood(){neighborhood.replaceChildren();for(const name of regions[district.value]||[]){neighborhood.add(new Option(name,name));}}
 district.addEventListener('change',syncNeighborhood);syncNeighborhood();
+async function compressPhoto(file:File):Promise<Blob>{
+if(!file.size||file.size>30*1024*1024||!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('image');
+const bitmap=await createImageBitmap(file);
+try{const scale=Math.min(1,1600/Math.max(bitmap.width,bitmap.height));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));const ctx=canvas.getContext('2d');if(!ctx)throw new Error('canvas');ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b&&b.type==='image/webp'&&b.size<=5242880?resolve(b):reject(new Error('webp')),'image/webp',.82));return blob;}finally{bitmap.close();}
+}
+async function uploadPhoto(path:string,blob:Blob,current:string){if(token!==current)throw new Error('session');const r=await fetch(url+'/storage/v1/object/waste-work-images/'+path,{method:'POST',headers:{apikey:key,Authorization:'Bearer '+current,'Content-Type':'image/webp','x-upsert':'false'},body:blob});if(!r.ok)throw new Error('upload');}
 createForm.addEventListener('submit',async e=>{
 e.preventDefault();const current=token;if(!current)return;
 const button=createForm.querySelector<HTMLButtonElement>('button')!;button.disabled=true;createStatus.textContent='저장 중…';
+const uploaded:string[]=[];let saveAttempted=false;
 try{const data=new FormData(createForm);const payload={title:String(data.get('title')||'').trim(),district:district.value,neighborhood:neighborhood.value,service:String(data.get('service')),summary:String(data.get('summary')||'').trim(),published:false};
 if(!payload.title||!payload.summary||!(regions[payload.district]||[]).includes(payload.neighborhood))throw new Error('invalid');
-const r=await fetch(url+'/rest/v1/waste_work_cases',{method:'POST',headers:{apikey:key,Authorization:'Bearer '+current,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(payload)});
-if(!r.ok)throw new Error('save');if(token!==current)return;createForm.reset();syncNeighborhood();createStatus.textContent='비공개 사례를 저장했습니다. 사진 등록 기능은 준비 중입니다.';await loadCases();
-}catch{if(token===current)createStatus.textContent='저장하지 못했습니다. 입력 내용과 로그인 상태를 확인해 주세요.';}finally{button.disabled=false;}
+const before=data.get('before'),after=data.get('after');if(!(before instanceof File)||!(after instanceof File))throw new Error('files');
+createStatus.textContent='사진 압축 중…';const first=await compressPhoto(before),second=await compressPhoto(after);const id=crypto.randomUUID();const beforePath=id+'/before.webp',afterPath=id+'/after.webp';
+createStatus.textContent='사진 업로드 중…';await uploadPhoto(beforePath,first,current);uploaded.push(beforePath);await uploadPhoto(afterPath,second,current);uploaded.push(afterPath);if(token!==current)throw new Error('session');
+saveAttempted=true;const r=await fetch(url+'/rest/v1/waste_work_cases',{method:'POST',headers:{apikey:key,Authorization:'Bearer '+current,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({...payload,id,before_path:beforePath,after_path:afterPath})});
+if(!r.ok)throw new Error('save');if(token!==current)return;createForm.reset();syncNeighborhood();createStatus.textContent='사진과 비공개 사례를 저장했습니다.';await loadCases();
+}catch{if(!saveAttempted&&uploaded.length){await fetch(url+'/storage/v1/object/waste-work-images',{method:'DELETE',headers:{apikey:key,Authorization:'Bearer '+current,'Content-Type':'application/json'},body:JSON.stringify({prefixes:uploaded})}).catch(()=>{});}if(token===current)createStatus.textContent='저장 결과를 확인해 주세요. 사진 형식·용량 및 로그인 상태를 확인하고 목록을 새로고침하세요.';}finally{button.disabled=false;}
 });
 const list=document.querySelector<HTMLUListElement>('#case-list')!;
 const count=document.querySelector<HTMLElement>('#case-count')!;
