@@ -55,8 +55,17 @@ const coreCount=expected.length;
 const works=pages.get('/works');
 if(!works)errors.push('Missing work directory');
 else {const robotsMeta=[...works.html.matchAll(/<meta\b[^>]*>/gi)].map(m=>attrs(m[0])).filter(m=>m.name==='robots');const hasCases=/<article\b[^>]*\bdata-work-case(?:\s|=|>)/i.test(works.html);const noindex=robotsMeta.some(m=>m.content?.split(',').map(x=>x.trim()).includes('noindex'));if(robotsMeta.length!==1||noindex===hasCases)errors.push('Work directory robots policy mismatch');if(hasCases)expected.push('/works');}
+const admin=pages.get('/admin');
+if(!admin)errors.push('Missing admin page');
+else {
+ const robotsMeta=[...admin.html.matchAll(/<meta\b[^>]*>/gi)].map(m=>attrs(m[0])).filter(m=>m.name==='robots');
+ if(robotsMeta.length!==1||!robotsMeta[0].content?.split(',').map(x=>x.trim()).includes('noindex'))errors.push('Admin page must be noindex');
+ const login=[...admin.html.matchAll(/<form\b[^>]*>/gi)].map(m=>attrs(m[0])).find(m=>m.id==='admin-login');
+ if(!login||login.method?.toLowerCase()!=='post')errors.push('Admin login must use POST');
+}
 const sitemap=new Set();
 for(const file of files.filter(p=>/sitemap-\d+\.xml$/.test(p))){const xml=await readFile(file,'utf8');for(const m of xml.matchAll(/<loc>([^]*?)<\/loc>/g)){const u=new URL(decode(m[1]));if(u.origin!==origin)errors.push('Sitemap wrong origin '+u.href);sitemap.add(key(u.pathname));}}
+if(sitemap.has('/admin'))errors.push('Admin page must not appear in sitemap');
 for(const p of expected)if(!sitemap.has(p))errors.push('Sitemap missing '+p);
 for(const p of sitemap)if(!expected.includes(p))errors.push('Sitemap unexpected '+p);
 if(coreCount!==129)errors.push('Expected 129 core pages at current scope; found '+coreCount);
