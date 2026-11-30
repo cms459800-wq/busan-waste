@@ -35,11 +35,26 @@ for(const {html,path} of pages.values()){
   if(u.hash){const fragment=decodeURIComponent(u.hash.slice(1));const ids=[...target.html.matchAll(/\bid\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map(x=>decode(x[1]??x[2]));if(!ids.includes(fragment))errors.push(path+' missing anchor '+href);}
  }
 }
+const robots=await readFile(resolve(root,'robots.txt'),'utf8').catch(()=>null);
+if(!robots)errors.push('Missing robots.txt');
+else {
+ if(!robots.split(/\r?\n/).some(line=>line.trim()==='Sitemap: '+origin+'/sitemap-index.xml'))errors.push('robots.txt sitemap declaration mismatch');
+ if(!/^User-agent:\s*\*\s*$/mi.test(robots)||!/^Allow:\s*\/\s*$/mi.test(robots))errors.push('robots.txt missing expected crawl policy');
+ if(/^Disallow:\s*\/\s*$/mi.test(robots))errors.push('robots.txt contains full crawl block');
+}
+const index=await readFile(resolve(root,'sitemap-index.xml'),'utf8').catch(()=>null);
+if(!index)errors.push('Missing sitemap-index.xml');
+else {
+ const locs=[...index.matchAll(/<loc>([^]*?)<\/loc>/g)].map(m=>decode(m[1]));
+ if(!locs.length)errors.push('Empty sitemap index');
+ for(const loc of locs){try{const u=new URL(loc);if(u.origin!==origin||!/^\/sitemap-\d+\.xml$/.test(u.pathname)||!(await stat(resolve(root,'.'+u.pathname)).catch(()=>null))?.isFile())errors.push('Invalid sitemap index entry '+loc);}catch{errors.push('Invalid sitemap index URL '+loc);}}
+ for(const file of files.filter(p=>/sitemap-\d+\.xml$/.test(p)))if(!locs.includes(origin+route(file)))errors.push('Unlisted sitemap file '+route(file));
+}
 const expected=[...pages.keys()].filter(p=>p==='/'||/^\/services\/[^/]+$/.test(p)||/^\/busan\/[^/]+(?:\/[^/]+)?$/.test(p));
 const sitemap=new Set();
 for(const file of files.filter(p=>/sitemap-\d+\.xml$/.test(p))){const xml=await readFile(file,'utf8');for(const m of xml.matchAll(/<loc>([^]*?)<\/loc>/g)){const u=new URL(decode(m[1]));if(u.origin!==origin)errors.push('Sitemap wrong origin '+u.href);sitemap.add(key(u.pathname));}}
 for(const p of expected)if(!sitemap.has(p))errors.push('Sitemap missing '+p);
 for(const p of sitemap)if(!expected.includes(p))errors.push('Sitemap unexpected '+p);
-if(expected.length!==129)warnings.push('Expected 129 core pages at current scope; found '+expected.length);
+if(expected.length!==129)errors.push('Expected 129 core pages at current scope; found '+expected.length);
 console.log(JSON.stringify({htmlPages:pages.size,corePages:expected.length,sitemapUrls:sitemap.size,errors:[...new Set(errors)],warnings},null,2));
 if(errors.length)process.exitCode=1;
