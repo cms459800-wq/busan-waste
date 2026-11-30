@@ -5,9 +5,9 @@ const key=import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY || "sb_publishable_a47
 const headers={apikey:key};
 export type RemoteCase={id:string;title:string;district:string;neighborhood:string;service:string;summary:string;before_path:string;after_path:string};
 const validPath=(id:string,path:unknown,kind:string)=>typeof path==='string'&&(path===id+'/'+kind+'.webp'||(path.startsWith(id+'/'+kind+'-')&&/^[0-9a-f-]{36}\/(before|after)-[0-9a-f-]{36}\.webp$/.test(path)));
-export async function fetchPublishedCases(filters:{district?:string;neighborhood?:string;service?:string;limit?:number}={}):Promise<RemoteCase[]>{
+export async function fetchPublishedCases(filters:{id?:string;district?:string;neighborhood?:string;service?:string;limit?:number}={}):Promise<RemoteCase[]>{
  const params=new URLSearchParams({select:'id,title,district,neighborhood,service,summary,before_path,after_path',published:'eq.true',order:'created_at.desc,id.desc',limit:String(Math.min(100,Math.max(1,filters.limit??100)))});
- for(const field of ['district','neighborhood','service'] as const){if(filters[field])params.set(field,'eq.'+filters[field]);}
+ for(const field of ['id','district','neighborhood','service'] as const){if(filters[field])params.set(field,'eq.'+filters[field]);}
  const r=await fetch(url+'/rest/v1/waste_work_cases?'+params.toString(),{headers,signal:AbortSignal.timeout(10000)});
  if(!r.ok)throw new Error('공개 작업 사례 조회 실패');
  const rows=await r.json();
@@ -21,4 +21,9 @@ export async function getPhotoUrl(path:string):Promise<string>{
  const data=await r.json();
  if(typeof data.signedURL!=='string'||!data.signedURL.startsWith('/object/sign/waste-work-images/'))throw new Error('잘못된 사진 응답');
  return url+'/storage/v1'+data.signedURL;
+}
+
+export async function fetchPublishedCase(id:string):Promise<RemoteCase|null>{
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))return null;
+ const rows=await fetchPublishedCases({id,limit:1});return rows[0]??null;
 }
