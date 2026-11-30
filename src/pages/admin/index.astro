@@ -1,7 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 const url='https://jlbwesajxfeeqvsstpmh.supabase.co';
-const key=import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY || '';
+const key=import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY || "sb_publishable_a47InvNd5dgnA_GaBqN-iA_grPxyay2";
 ---
 <Base title="관리자 로그인 | 부산폐기물" description="부산폐기물 작업 사례 관리자 전용 로그인" noindex={true}>
 <main id="main-content" class="admin-shell" data-url={url} data-key={key}>
@@ -15,7 +15,7 @@ const key=import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY || '';
 </form>
 <p id="admin-status" role="status" aria-live="polite"></p>
 <section id="admin-panel" hidden>
-<h2>작업 사례 관리</h2><p>관리자 권한이 확인되었습니다. 작업 사례 편집 기능은 준비 중입니다.</p>
+<h2>작업 사례 관리</h2><p>등록된 작업 사례를 확인할 수 있습니다.</p><button id="admin-refresh" type="button">목록 새로고침</button><p id="case-count" role="status"></p><ul id="case-list"></ul>
 <button id="admin-logout" type="button">로그아웃</button>
 </section>
 </main>
@@ -33,7 +33,11 @@ const panel=document.querySelector<HTMLElement>('#admin-panel')!;
 const submit=form.querySelector<HTMLButtonElement>('button')!;
 const url=root.dataset.url||'',key=root.dataset.key||'';
 let token='';
-const reset=()=>{token='';panel.hidden=true;form.hidden=false;form.reset()};
+const list=document.querySelector<HTMLUListElement>('#case-list')!;
+const count=document.querySelector<HTMLElement>('#case-count')!;
+async function loadCases(){const current=token;if(!current)return;count.textContent='불러오는 중…';try{const r=await fetch(url+'/rest/v1/waste_work_cases?select=id,title,district,neighborhood,published,created_at&order=created_at.desc&limit=100',{headers:{apikey:key,Authorization:'Bearer '+current}});if(!r.ok)throw new Error('load');const rows=await r.json();if(token!==current)return;list.replaceChildren();for(const row of rows){const li=document.createElement('li');li.textContent=(row.published?'공개':'비공개')+' · '+row.district+' '+row.neighborhood+' · '+row.title;list.append(li)}count.textContent=rows.length?rows.length+'건 (최근 최대 100건)':'등록된 작업 사례가 없습니다.';}catch{if(token===current)count.textContent='목록을 불러오지 못했습니다. 다시 로그인하거나 새로고침해 주세요.';}}
+document.querySelector('#admin-refresh')!.addEventListener('click',loadCases);
+const reset=()=>{token='';list.replaceChildren();count.textContent='';panel.hidden=true;form.hidden=false;form.reset()};
 if(!key){submit.disabled=true;status.textContent='관리자 연결 설정이 아직 완료되지 않았습니다.'}
 form.addEventListener('submit',async e=>{
 e.preventDefault();if(!key)return;submit.disabled=true;status.textContent='관리자 권한 확인 중…';
@@ -44,7 +48,7 @@ if(!response.ok)throw new Error('login');
 const session=await response.json();token=session.access_token;
 const check=await fetch(url+'/rest/v1/waste_admins?select=user_id&limit=1',{headers:{apikey:key,Authorization:'Bearer '+token}});
 if(!check.ok||!(await check.json()).length)throw new Error('permission');
-form.reset();form.hidden=true;panel.hidden=false;status.textContent='관리자 인증 완료';
+form.reset();form.hidden=true;panel.hidden=false;status.textContent='관리자 인증 완료';await loadCases();
 }catch{if(token){await fetch(url+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey:key,Authorization:'Bearer '+token}}).catch(()=>{});}reset();status.textContent='로그인 정보 또는 관리자 권한을 확인해 주세요.'}finally{submit.disabled=false}
 });
 document.querySelector('#admin-logout')!.addEventListener('click',async()=>{const previous=token;reset();status.textContent='로그아웃되었습니다.';if(previous)await fetch(url+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey:key,Authorization:'Bearer '+previous}}).catch(()=>{});});
