@@ -4,7 +4,7 @@ const url='https://jlbwesajxfeeqvsstpmh.supabase.co';
 const key=import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY || "sb_publishable_a47InvNd5dgnA_GaBqN-iA_grPxyay2";
 const headers={apikey:key};
 export type RemoteCase={id:string;title:string;district:string;neighborhood:string;service:string;summary:string;before_path:string;after_path:string};
-const validPath=(id:string,path:unknown,kind:string)=>typeof path==='string'&&path===id+'/'+kind+'.webp';
+const validPath=(id:string,path:unknown,kind:string)=>typeof path==='string'&&(path===id+'/'+kind+'.webp'||(path.startsWith(id+'/'+kind+'-')&&/^[0-9a-f-]{36}\/(before|after)-[0-9a-f-]{36}\.webp$/.test(path)));
 export async function fetchPublishedCases():Promise<RemoteCase[]>{
  const r=await fetch(url+'/rest/v1/waste_work_cases?select=id,title,district,neighborhood,service,summary,before_path,after_path&published=eq.true&order=created_at.desc&limit=100',{headers,signal:AbortSignal.timeout(10000)});
  if(!r.ok)throw new Error('공개 작업 사례 조회 실패');
@@ -13,7 +13,7 @@ export async function fetchPublishedCases():Promise<RemoteCase[]>{
  return rows.filter(c=>c&&typeof c.id==='string'&&/^[0-9a-f-]{36}$/.test(c.id)&&typeof c.title==='string'&&c.title.trim()&&typeof c.summary==='string'&&c.summary.trim()&&districts.includes(c.district)&&neighborhoods[c.district]?.includes(c.neighborhood)&&services.some(s=>s.slug===c.service)&&validPath(c.id,c.before_path,'before')&&validPath(c.id,c.after_path,'after'));
 }
 export async function getPhotoUrl(path:string):Promise<string>{
- if(!/^[0-9a-f-]{36}\/(before|after)\.webp$/.test(path))throw new Error('잘못된 사진 경로');
+ if(!/^[0-9a-f-]{36}\/(before|after)(-[0-9a-f-]{36})?\.webp$/.test(path))throw new Error('잘못된 사진 경로');
  const r=await fetch(url+'/storage/v1/object/sign/waste-work-images/'+path,{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:300}),signal:AbortSignal.timeout(10000)});
  if(!r.ok)throw new Error('사진 조회 실패');
  const data=await r.json();
