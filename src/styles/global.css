@@ -49,3 +49,23 @@
   .mobile-nav{max-height:calc(100dvh - 65px - 76px - env(safe-area-inset-bottom))}
   .region-search input{font-size:16px}
 }
+
+/* Intrinsic sizing safeguards for narrow screens; keep gallery scrolling local. */
+.quote-layout,.about-grid,.equipment-grid,.faq-grid,.footer-top,.info-steps{min-width:0}
+.quote-layout>*,.about-grid>*,.equipment-grid>*,.faq-grid>*,.footer-top>*,.info-steps>*,.local-guide-card,.work-card{min-width:0}
+.quote-form select,.quote-form textarea,.region-search input{box-sizing:border-box;max-width:100%;min-width:0}
+.work-card img{aspect-ratio: 16 / 10;object-fit:cover}
+@media(max-width:760px){
+ .hero-ctas,.contact-buttons,.quote-actions{max-width:100%;flex-wrap:wrap}
+ .hero-ctas .btn,.contact-buttons .btn,.local-guide .btn{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:center}
+ .quote-layout,.about-grid,.equipment-grid,.faq-grid,.info-steps{grid-template-columns:minmax(0,1fr)}
+ .footer-top{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .footer-top a,.footer-top p,.faq-list summary,.faq-list p,.service-card small{overflow-wrap:anywhere}
+ .sub-hero h1{font-size:clamp(29px,8vw,42px);overflow-wrap:anywhere}
+ .work-grid{max-width:100%;overscroll-behavior-x:contain}
+}
+@media(max-width:360px){
+ .hero-ctas .btn{flex:1 1 100%}
+ .district-grid a{padding:10px 8px;font-size:12px}
+ .quote-form{padding:15px}
+}
