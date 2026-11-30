@@ -5,7 +5,7 @@ const root=(await stat(resolve(clientRoot,'index.html')).catch(()=>null))?.isFil
 const origin='https://www.xn--ok0bl1wxvbj3ep16a.com';
 const errors=[], warnings=[], titles=new Map(), descriptions=new Map(), pages=new Map();
 async function walk(dir){const out=[];for(const e of await readdir(dir,{withFileTypes:true})){const p=resolve(dir,e.name);if(e.isDirectory())out.push(...await walk(p));else out.push(p);}return out;}
-const decode=s=>s.replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>');
+const decode=s=>s.replace(/&(?:amp|#38|#x26);/gi,'&').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>');
 const attrs=tag=>Object.fromEntries([...tag.matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map(m=>[m[1].toLowerCase(),decode(m[2]??m[3])]));
 const route=p=>'/'+relative(root,p).split(sep).join('/').replace(/(^|\/)index\.html$/,'$1');
 const key=p=>decodeURIComponent(p).replace(/\/$/,'')||'/';
