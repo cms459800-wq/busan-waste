@@ -1,0 +1,6 @@
+---
+import {casesForRegion} from '../data/workCases';
+const {district,neighborhood}=Astro.props;
+const cases=casesForRegion(district,neighborhood);
+---
+{cases.length>0&&<section class="section"><div class="wrap"><div class="section-head"><h2>{neighborhood??district} 실제 작업 사례</h2></div><div class="local-guide-grid">{cases.map(c=><article class="local-guide-card"><h3>{c.title}</h3><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">{[{label:'작업 전',src:c.before},{label:'작업 후',src:c.after}].map(p=><figure style="margin:0"><img src={p.src} alt={c.title+' '+p.label} width="640" height="400" loading="lazy" decoding="async" style="width:100%;height:auto;aspect-ratio:16/10;object-fit:cover"/><figcaption>{p.label}</figcaption></figure>)}</div><p>{c.summary}</p><a href={'/services/'+c.service}>관련 수거 서비스 →</a></article>)}</div></div></section>}
