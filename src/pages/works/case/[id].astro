@@ -1,0 +1,23 @@
+---
+export const prerender = false;
+import Base from '../../../layouts/Base.astro';
+import Header from '../../../components/Header.astro';
+import Footer from '../../../components/Footer.astro';
+import {fetchPublishedCase,getPhotoUrl,type RemoteCase} from '../../../data/remoteWorkCases';
+import {services} from '../../../data/site';
+Astro.response.headers.set('Cache-Control','private, no-store');
+let c:RemoteCase|null=null;
+let unavailable=false;
+try {c=await fetchPublishedCase(Astro.params.id||'');} catch {unavailable=true;}
+if(!c){Astro.response.status=unavailable?503:404;Astro.response.headers.set('X-Robots-Tag','noindex');if(unavailable)Astro.response.headers.set('Retry-After','60');}
+const service=c?services.find(s=>s.slug===c!.service):null;
+const title=c?c.title+' | 부산폐기물 작업 사례':unavailable?'작업 사례 조회 지연 | 부산폐기물':'작업 사례를 찾을 수 없습니다 | 부산폐기물';
+const description=c?(c.district+' '+c.neighborhood+' '+c.summary).replace(/\s+/g,' ').slice(0,150):'공개 작업 사례 목록에서 다른 현장을 확인해 주세요.';
+const photos=c?await Promise.all([c.before_path,c.after_path].map(async p=>{try{return await getPhotoUrl(p);}catch{return null;}})):[];
+const region=c?'/busan/'+encodeURIComponent(c.district)+'/'+encodeURIComponent(c.neighborhood):'/works/';
+---
+<Base title={title} description={description} noindex={!c} breadcrumbs={[{name:'작업 사례',path:'/works/'},...(c?[{name:c.title,path:'/works/case/'+c.id}]:[])]}>
+<Header/><main id="main-content" tabindex="-1"><section class="sub-hero"><div class="wrap"><p><a href="/works/">← 전체 작업 사례</a></p><h1>{c?.title??(unavailable?'잠시 후 다시 시도해 주세요':'공개된 작업 사례가 없습니다')}</h1>{c&&<p>{c.district} {c.neighborhood} · {service?.name}</p>}</div></section>
+<section class="section"><div class="wrap">{c?<article><div class="case-photos">{photos.map((src,i)=><figure>{src?<img src={src} alt={c!.title+' '+(i?'작업 후':'작업 전')} width="640" height="480" decoding="async"/>:<p>사진을 불러오지 못했습니다.</p>}<figcaption>{i?'작업 후':'작업 전'}</figcaption></figure>)}</div><h2>현장 작업 내용</h2><p class="case-summary">{c.summary}</p><h2>관련 지역 및 서비스</h2><p><a href={region}>{c.district} {c.neighborhood} 폐기물 수거 안내 →</a></p><p><a href={'/services/'+c.service}>{service?.name} 안내 →</a></p></article>:<p>{unavailable?'일시적인 조회 오류입니다.':'삭제되었거나 공개되지 않은 사례입니다.'}</p>}<p><a class="btn btn-blue" href="/#quick-quote">현장 사진 견적 상담 →</a></p></div></section></main><Footer/>
+</Base>
+<style>.case-photos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.case-photos figure{margin:0}.case-photos img{width:100%;height:auto;aspect-ratio:4/3;object-fit:contain;background:#f2f5f8;border-radius:12px}.case-photos figcaption{text-align:center;font-weight:700;padding:8px}.case-summary{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.9}@media(max-width:600px){.case-photos{grid-template-columns:1fr}}</style>
