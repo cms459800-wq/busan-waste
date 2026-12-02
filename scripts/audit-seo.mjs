@@ -1,10 +1,11 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { resolve, relative, sep } from 'node:path';
-const root=resolve('dist');
+const clientRoot=resolve('dist/client');
+const root=(await stat(resolve(clientRoot,'index.html')).catch(()=>null))?.isFile()?clientRoot:resolve('dist');
 const origin='https://www.xn--ok0bl1wxvbj3ep16a.com';
 const errors=[], warnings=[], titles=new Map(), descriptions=new Map(), pages=new Map();
 async function walk(dir){const out=[];for(const e of await readdir(dir,{withFileTypes:true})){const p=resolve(dir,e.name);if(e.isDirectory())out.push(...await walk(p));else out.push(p);}return out;}
-const decode=s=>s.replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>');
+const decode=s=>s.replace(/&(?:amp|#38|#x26);/gi,'&').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>');
 const attrs=tag=>Object.fromEntries([...tag.matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map(m=>[m[1].toLowerCase(),decode(m[2]??m[3])]));
 const route=p=>'/'+relative(root,p).split(sep).join('/').replace(/(^|\/)index\.html$/,'$1');
 const key=p=>decodeURIComponent(p).replace(/\/$/,'')||'/';
@@ -63,13 +64,8 @@ else {
  const login=[...admin.html.matchAll(/<form\b[^>]*>/gi)].map(m=>attrs(m[0])).find(m=>m.id==='admin-login');
  if(!login||login.method?.toLowerCase()!=='post')errors.push('Admin login must use POST');
 }
-const detail=pages.get('/works/detail');
-if(!detail)errors.push('Missing work detail viewer');
-else {
- const meta=[...detail.html.matchAll(/<meta\b[^>]*>/gi)].map(m=>attrs(m[0])).filter(m=>m.name==='robots');
- if(meta.length!==1||!meta[0].content?.split(',').map(x=>x.trim()).includes('noindex'))errors.push('Client-only work detail viewer must be noindex');
- if(!/\bid=["']case-detail["']/.test(detail.html))errors.push('Missing detail content container');
-}
+if(pages.has('/works/detail'))errors.push('Legacy detail must be a runtime redirect, not a static page');
+if(robots&&!robots.split(/\r?\n/).some(line=>line.trim()==='Sitemap: '+origin+'/sitemap-works.xml'))errors.push('Missing dynamic works sitemap declaration');
 const sitemap=new Set();
 for(const file of files.filter(p=>/sitemap-\d+\.xml$/.test(p))){const xml=await readFile(file,'utf8');for(const m of xml.matchAll(/<loc>([^]*?)<\/loc>/g)){const u=new URL(decode(m[1]));if(u.origin!==origin)errors.push('Sitemap wrong origin '+u.href);sitemap.add(key(u.pathname));}}
 if(sitemap.has('/works/detail'))errors.push('Client-only detail viewer must not appear in sitemap');

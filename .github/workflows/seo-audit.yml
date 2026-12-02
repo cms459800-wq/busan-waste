@@ -20,3 +20,29 @@ jobs:
           if [ -f package-lock.json ]; then npm ci; else npm install; fi
       - name: Build and audit
         run: npm run check:seo
+      - name: Runtime route smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm exec -- astro dev --host 127.0.0.1 --port 4321 > /tmp/astro-smoke.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; cat /tmp/astro-smoke.log' EXIT
+          base=http://127.0.0.1:4321
+          for i in {1..30}; do
+            if curl -fsS "$base/" -o /dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS "$base/" -o /dev/null
+          id=00000000-0000-0000-0000-000000000000
+          code=$(curl -sS -D /tmp/redirect.headers -o /dev/null -w '%{http_code}' "$base/works/detail/?id=$id")
+          test "$code" = 301
+          grep -iE "^location: (/works/case/$id|$base/works/case/$id)/?[[:space:]]*$" /tmp/redirect.headers
+          code=$(curl -sS -D /tmp/missing.headers -o /dev/null -w '%{http_code}' "$base/works/detail/?id=invalid")
+          test "$code" = 404
+          grep -i '^x-robots-tag: noindex' /tmp/missing.headers
+          code=$(curl -sS -D /tmp/case.headers -o /dev/null -w '%{http_code}' "$base/works/case/$id")
+          test "$code" = 404
+          grep -i '^x-robots-tag: noindex' /tmp/case.headers
+          curl -fsS -D /tmp/sitemap.headers "$base/sitemap-works.xml" -o /tmp/works.xml
+          grep -i '^content-type: application/xml' /tmp/sitemap.headers
+          python -c "import xml.etree.ElementTree as E; assert E.parse('/tmp/works.xml').getroot().tag == '{http://www.sitemaps.org/schemas/sitemap/0.9}urlset'"
