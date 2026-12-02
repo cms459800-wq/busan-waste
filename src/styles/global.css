@@ -91,3 +91,17 @@
  .quote-form label{line-height:1.6}
  .quote-submit{min-height:48px}
 }
+
+/* Allow mobile hero content to grow with text zoom and Korean font changes. */
+@media(max-width:760px){
+ .hero{height:auto;min-height:570px;padding-bottom:64px}
+ .hero-content h1{max-width:100%;overflow-wrap:anywhere}
+ .hero-content .hero-desc{overflow-wrap:anywhere}
+ .hero-points span{max-width:100%;overflow-wrap:anywhere}
+ .slide-dots{bottom:39px}
+ .slide-count{bottom:35px}
+ .mobile-fixed a{min-width:0;overflow-wrap:anywhere}
+ .quote-form-grid>*{min-width:0}
+ .quote-submit{white-space:normal;overflow-wrap:anywhere}
+}
+@media(max-width:360px){.hero-content{padding-top:44px}.hero-content h1{font-size:30px}.hero-content .eyebrow{max-width:100%;overflow-wrap:anywhere}}
