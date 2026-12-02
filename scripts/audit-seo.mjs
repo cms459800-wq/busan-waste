@@ -53,6 +53,28 @@ else {
 }
 const expected=[...pages.keys()].filter(p=>p==='/'||/^\/services\/[^/]+$/.test(p)||/^\/busan\/[^/]+(?:\/[^/]+)?$/.test(p));
 const coreCount=expected.length;
+// Diagnostic only: compare main prose after masking each page's own region names.
+const regional=expected.filter(p=>p.startsWith('/busan/'));
+const samples=regional.map(id=>{
+ const main=pages.get(id).html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1]??'';
+ let prose=[...main.matchAll(/<(p|h[1-3])\b[^>]*>([\s\S]*?)<\/\1>/gi)].map(m=>decode(m[2].replace(/<[^>]+>/g,' '))).join(' ');
+ for(const name of id.split('/').slice(2).sort((a,b)=>b.length-a.length))prose=prose.replaceAll(name,'지역');
+ const normalized=prose.normalize('NFKC').replace(/[^\p{L}\p{N}]/gu,'');
+ const grams=new Set();for(let i=0;i+5<=normalized.length;i++)grams.add(normalized.slice(i,i+5));
+ return {id,grams,characters:normalized.length};
+});
+const pairs=[];
+for(let i=0;i<samples.length;i++)for(let j=i+1;j<samples.length;j++){
+ const a=samples[i],b=samples[j];
+ if(a.id.split('/').length!==b.id.split('/').length)continue;
+ let common=0;for(const g of a.grams)if(b.grams.has(g))common++;
+ const union=a.grams.size+b.grams.size-common;
+ const similarity=union?common/union:0;
+ if(similarity>=0.8)pairs.push({a:a.id,b:b.id,similarity:Number(similarity.toFixed(3))});
+}
+pairs.sort((a,b)=>b.similarity-a.similarity);
+const contentSimilarity={regionalPages:samples.length,highSimilarityPairs:pairs.length,threshold:0.8,topPairs:pairs.slice(0,15),shortestProse:samples.sort((a,b)=>a.characters-b.characters).slice(0,5).map(({id,characters})=>({id,characters}))};
+
 // Measure crawl paths using HTML links, excluding hidden search indexes.
 const coreSet=new Set(expected);
 const graph=new Map();
@@ -98,5 +120,5 @@ if(sitemap.has('/admin'))errors.push('Admin page must not appear in sitemap');
 for(const p of expected)if(!sitemap.has(p))errors.push('Sitemap missing '+p);
 for(const p of sitemap)if(!expected.includes(p))errors.push('Sitemap unexpected '+p);
 if(coreCount!==129)errors.push('Expected 129 core pages at current scope; found '+coreCount);
-console.log(JSON.stringify({htmlPages:pages.size,corePages:coreCount,indexablePages:expected.length,sitemapUrls:sitemap.size,crawlDepths,reachableCorePages:depths.size,errors:[...new Set(errors)],warnings},null,2));
+console.log(JSON.stringify({htmlPages:pages.size,corePages:coreCount,indexablePages:expected.length,sitemapUrls:sitemap.size,contentSimilarity,crawlDepths,reachableCorePages:depths.size,errors:[...new Set(errors)],warnings},null,2));
 if(errors.length)process.exitCode=1;
