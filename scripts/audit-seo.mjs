@@ -32,7 +32,7 @@ for(const {html,path} of pages.values()){
   let u;try{u=new URL(href,origin+path);}catch{errors.push(path+' invalid href '+href);continue;}
   if(u.origin!==origin)continue;
   const target=pages.get(key(u.pathname));
-  if(!target){const f=resolve(root,'.'+decodeURIComponent(u.pathname));if(!f.startsWith(root+sep)||!(await stat(f).catch(()=>null))?.isFile())errors.push(path+' broken link '+href);continue;}
+  if(!target){if(key(u.pathname)==='/works'&&!u.hash)continue;const f=resolve(root,'.'+decodeURIComponent(u.pathname));if(!f.startsWith(root+sep)||!(await stat(f).catch(()=>null))?.isFile())errors.push(path+' broken link '+href);continue;}
   if(u.hash){const fragment=decodeURIComponent(u.hash.slice(1));const ids=[...target.html.matchAll(/\bid\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map(x=>decode(x[1]??x[2]));if(!ids.includes(fragment))errors.push(path+' missing anchor '+href);}
  }
 }
@@ -53,9 +53,7 @@ else {
 }
 const expected=[...pages.keys()].filter(p=>p==='/'||/^\/services\/[^/]+$/.test(p)||/^\/busan\/[^/]+(?:\/[^/]+)?$/.test(p));
 const coreCount=expected.length;
-const works=pages.get('/works');
-if(!works)errors.push('Missing work directory');
-else {const robotsMeta=[...works.html.matchAll(/<meta\b[^>]*>/gi)].map(m=>attrs(m[0])).filter(m=>m.name==='robots');const hasCases=/<article\b[^>]*\bdata-work-case(?:\s|=|>)/i.test(works.html);const noindex=robotsMeta.some(m=>m.content?.split(',').map(x=>x.trim()).includes('noindex'));if(robotsMeta.length!==1||noindex===hasCases)errors.push('Work directory robots policy mismatch');if(hasCases)expected.push('/works');}
+if(pages.has('/works'))errors.push('Work directory must be a runtime route');
 const admin=pages.get('/admin');
 if(!admin)errors.push('Missing admin page');
 else {
@@ -69,6 +67,7 @@ if(robots&&!robots.split(/\r?\n/).some(line=>line.trim()==='Sitemap: '+origin+'/
 const sitemap=new Set();
 for(const file of files.filter(p=>/sitemap-\d+\.xml$/.test(p))){const xml=await readFile(file,'utf8');for(const m of xml.matchAll(/<loc>([^]*?)<\/loc>/g)){const u=new URL(decode(m[1]));if(u.origin!==origin)errors.push('Sitemap wrong origin '+u.href);sitemap.add(key(u.pathname));}}
 if(sitemap.has('/works/detail'))errors.push('Client-only detail viewer must not appear in sitemap');
+if(sitemap.has('/works'))errors.push('Runtime work directory belongs in dynamic sitemap');
 if(sitemap.has('/admin'))errors.push('Admin page must not appear in sitemap');
 for(const p of expected)if(!sitemap.has(p))errors.push('Sitemap missing '+p);
 for(const p of sitemap)if(!expected.includes(p))errors.push('Sitemap unexpected '+p);
