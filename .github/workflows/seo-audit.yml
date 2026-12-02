@@ -92,3 +92,22 @@ jobs:
           assert p.canonical.rstrip('/')=='https://www.xn--ok0bl1wxvbj3ep16a.com/works'
           print('Filtered archive selection, noindex and canonical verified')
           PY
+          for image in "$base/works/image/invalid/before.webp" "$base/works/image/$id/unknown.webp" "$base/works/image/$id/before.webp"; do
+            code=$(curl -sS -D /tmp/image.headers -o /dev/null -w '%{http_code}' "$image")
+            test "$code" = 404
+            grep -i '^cache-control: private, no-store' /tmp/image.headers
+          done
+          python - <<'PY'
+          import xml.etree.ElementTree as E
+          ns={'s':'http://www.sitemaps.org/schemas/sitemap/0.9','i':'http://www.google.com/schemas/sitemap-image/1.1'}
+          root=E.parse('/tmp/works.xml').getroot()
+          for entry in root.findall('s:url',ns):
+              loc=entry.findtext('s:loc',namespaces=ns)
+              images=[x.text for x in entry.findall('i:image/i:loc',ns)]
+              if '/works/case/' in loc:
+                  prefix=loc.replace('/works/case/','/works/image/')+'/'
+                  assert images==[prefix+'before.webp',prefix+'after.webp']
+              else:
+                  assert not images
+          print('Image sitemap structure and missing image responses verified')
+          PY
