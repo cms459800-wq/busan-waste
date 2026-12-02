@@ -173,3 +173,36 @@ jobs:
             }
           } finally {await browser.close();}
           JS
+
+      - name: Homepage lab performance report
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm exec -- astro dev --host 127.0.0.1 --port 4321 > /tmp/astro-perf.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in {1..30}; do
+            if curl -fsS http://127.0.0.1:4321/ -o /dev/null; then break; fi
+            sleep 1
+          done
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          const browser=await chromium.launch({headless:true});
+          try {
+            for(const width of [390,1440]){
+              const page=await browser.newPage({viewport:{width,height:900},deviceScaleFactor:width===390?2:1,reducedMotion:'reduce'});
+              await page.addInitScript(()=>{
+                window.lab={lcp:null,cls:0};
+                let start=0,last=0,sum=0;
+                new PerformanceObserver(list=>{for(const e of list.getEntries())window.lab.lcp=e.startTime}).observe({type:'largest-contentful-paint',buffered:true});
+                new PerformanceObserver(list=>{for(const e of list.getEntries()){if(e.hadRecentInput)continue;if(sum&&e.startTime-last<1000&&e.startTime-start<5000)sum+=e.value;else{start=e.startTime;sum=e.value}last=e.startTime;window.lab.cls=Math.max(window.lab.cls,sum)}}).observe({type:'layout-shift',buffered:true});
+              });
+              await page.goto('http://127.0.0.1:4321/',{waitUntil:'domcontentloaded'});
+              await page.waitForTimeout(6000);
+              const metrics=await page.evaluate(()=>({lcpMs:window.lab.lcp,cls:window.lab.cls,failedImages:[...document.images].filter(i=>i.complete&&!i.naturalWidth).length,resources:performance.getEntriesByType('resource').length}));
+              console.log('Lab performance (dev server, external resources enabled)',width,JSON.stringify(metrics));
+              await page.close();
+            }
+          }finally{await browser.close()}
+          JS
