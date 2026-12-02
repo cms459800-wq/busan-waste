@@ -73,3 +73,22 @@ jobs:
               assert any(origin+link in urls for link in p.links if link.startswith('/works/case/'))
           print('Archive robots and sitemap agree; public cases:',len(cases))
           PY
+          curl -fsS --get --data-urlencode 'service=office' "$base/works/" -o /tmp/filtered.html
+          python - <<'PY'
+          from html.parser import HTMLParser
+          class Filter(HTMLParser):
+              robots=''
+              selected=False
+              canonical=''
+              def handle_starttag(self,tag,attrs):
+                  a=dict(attrs)
+                  if tag=='meta' and a.get('name')=='robots': self.robots=a.get('content','')
+                  if tag=='option' and a.get('value')=='office' and 'selected' in a: self.selected=True
+                  if tag=='link' and a.get('rel')=='canonical': self.canonical=a.get('href','')
+          p=Filter()
+          p.feed(open('/tmp/filtered.html').read())
+          assert 'noindex' in p.robots.split(',')
+          assert p.selected
+          assert p.canonical.rstrip('/')=='https://www.xn--ok0bl1wxvbj3ep16a.com/works'
+          print('Filtered archive selection, noindex and canonical verified')
+          PY

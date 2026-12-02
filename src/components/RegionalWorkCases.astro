@@ -2,13 +2,27 @@
 import {casesForRegion,casesForService} from '../data/workCases';
 const {district,neighborhood,serviceSlug,serviceName}=Astro.props;
 const cases=serviceSlug?casesForService(serviceSlug):casesForRegion(district,neighborhood);
+const filters=new URLSearchParams();if(district)filters.set('district',district);if(neighborhood)filters.set('neighborhood',neighborhood);if(serviceSlug)filters.set('service',serviceSlug);
+const archiveHref='/works/'+(filters.size?'?'+filters.toString():'');
 ---
 {cases.length>0&&<section class="section"><div class="wrap"><div class="section-head"><h2>{serviceName??neighborhood??district} 실제 작업 사례</h2></div><div class="local-guide-grid">{cases.map(c=><article class="local-guide-card"><h3>{c.title}</h3><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">{[{label:'작업 전',src:c.before},{label:'작업 후',src:c.after}].map(p=><figure style="margin:0"><img src={p.src} alt={c.title+' '+p.label} width="640" height="400" loading="lazy" decoding="async" style="width:100%;height:auto;aspect-ratio:16/10;object-fit:cover"/><figcaption>{p.label}</figcaption></figure>)}</div><p>{c.summary}</p>{!serviceSlug&&<a href={'/services/'+c.service}>관련 수거 서비스 →</a>}{!neighborhood&&<p><a href={'/busan/'+encodeURIComponent(c.district)+'/'+encodeURIComponent(c.neighborhood)}>{c.neighborhood} 지역 안내 →</a></p>}</article>)}</div></div></section>}
 
 <section class="section" data-live-cases data-district={district||''} data-neighborhood={neighborhood||''} data-service={serviceSlug||''} hidden>
-<div class="wrap"><div class="section-head"><h2>{serviceName??neighborhood??district??'부산폐기물'} 최신 작업 사례</h2></div><div class="local-guide-grid" data-live-list></div><p><a href="/works/">전체 작업 사례 보기 →</a></p></div>
+<div class="wrap"><div class="section-head"><h2>{serviceName??neighborhood??district??'부산폐기물'} 최신 작업 사례</h2></div><div class="local-guide-grid" data-live-list></div><p><a href={archiveHref}>{serviceName??neighborhood??district??'부산'} 작업 사례 더 보기 →</a></p></div>
 </section>
-<style>[data-live-cases][hidden]{display:none!important}</style>
+<style>[data-live-cases][hidden]{display:none!important}
+[data-live-cases] :global(.regional-case-card){display:flex;flex-direction:column;min-width:0;gap:12px;padding:18px;border:1px solid #dce5ef;border-radius:16px;background:#fff;box-shadow:0 4px 16px #183b6510}
+[data-live-cases] :global(.regional-case-location){align-self:flex-start;margin:0;padding:5px 9px;background:#eef5ff;color:#0759a9;border-radius:6px;font-size:13px;font-weight:700}
+[data-live-cases] :global(.regional-case-card h3){margin:0;overflow-wrap:anywhere;line-height:1.45}
+[data-live-cases] :global(.regional-case-photos){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+[data-live-cases] :global(.regional-case-photos figure){min-width:0;overflow:hidden;border-radius:9px;background:#f1f5f9}
+[data-live-cases] :global(.regional-case-photos img){display:block}
+[data-live-cases] :global(.regional-case-photos figcaption){text-align:center;padding:7px;font-size:13px;font-weight:700;color:#334155}
+[data-live-cases] :global(.regional-case-photos .after){background:#e6f5ed;color:#166534}
+[data-live-cases] :global(.regional-case-summary){margin:0;line-height:1.75;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+[data-live-cases] :global(.regional-case-detail){display:block;text-align:center;background:#0759d5;color:#fff;padding:12px;border-radius:9px;font-weight:700;text-decoration:none;margin-top:auto}
+@media(max-width:600px){[data-live-list]{grid-template-columns:minmax(0,1fr)}[data-live-cases] :global(.regional-case-card){padding:14px;gap:10px}}
+</style>
 <script>
 import {fetchPublishedCases,getPhotoUrl} from '../data/remoteWorkCases';
 async function renderCases(){
@@ -17,14 +31,14 @@ async function renderCases(){
  const list=section.querySelector('[data-live-list]');if(!list)continue;
  const rows=await fetchPublishedCases({district:section.dataset.district,neighborhood:section.dataset.neighborhood,service:section.dataset.service,limit:6});
  const cards=await Promise.all(rows.map(async c=>{try{
- const urls=await Promise.all([getPhotoUrl(c.before_path),getPhotoUrl(c.after_path)]);
- const article=document.createElement('article');article.className='local-guide-card';
+ const urls=await Promise.all([c.before_path,c.after_path].map(p=>getPhotoUrl(p).catch(()=>null)));
+ const article=document.createElement('article');article.className='local-guide-card regional-case-card';const location=document.createElement('p');location.className='regional-case-location';location.textContent=c.district+' · '+c.neighborhood;article.append(location);
  const h=document.createElement('h3');const detail=document.createElement('a');detail.href='/works/case/'+encodeURIComponent(c.id);detail.textContent=c.title;h.append(detail);article.append(h);
- const photos=document.createElement('div');photos.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px';
- urls.forEach((url,i)=>{const figure=document.createElement('figure');figure.style.margin='0';const img=document.createElement('img');const label=i?'작업 후':'작업 전';img.src=url;img.alt=c.title+' '+label;img.width=640;img.height=400;img.decoding='async';img.style.cssText='width:100%;height:auto;aspect-ratio:16/10;object-fit:cover';const caption=document.createElement('figcaption');caption.textContent=label;figure.append(img,caption);photos.append(figure);});article.append(photos);
- const p=document.createElement('p');p.textContent=c.summary;article.append(p);
+ const photos=document.createElement('div');photos.className='regional-case-photos';
+ urls.forEach((url,i)=>{const figure=document.createElement('figure');figure.style.margin='0';const img=document.createElement('img');const label=i?'작업 후':'작업 전';if(url)img.src=url;img.alt=c.title+' '+label;img.width=640;img.height=400;img.decoding='async';img.style.cssText='width:100%;height:auto;aspect-ratio:16/10;object-fit:cover';const caption=document.createElement('figcaption');caption.textContent=label;caption.className=i?'after':'before';if(url){img.loading='lazy';figure.append(img);}else{const note=document.createElement('p');note.textContent='사진은 상세 사례에서 확인해 주세요.';figure.append(note);}figure.append(caption);photos.append(figure);});article.append(photos);
+ const p=document.createElement('p');p.textContent=c.summary;p.className='regional-case-summary';article.append(p);
  const serviceLink=document.createElement('a');serviceLink.href='/services/'+encodeURIComponent(c.service)+'/';serviceLink.textContent='관련 폐기물 서비스 →';const links=document.createElement('p');links.append(serviceLink);article.append(links);
- const a=document.createElement('a');a.href='/busan/'+encodeURIComponent(c.district)+'/'+encodeURIComponent(c.neighborhood);a.textContent=c.neighborhood+' 지역 안내 →';article.append(a);return article;
+ const a=document.createElement('a');a.href='/busan/'+encodeURIComponent(c.district)+'/'+encodeURIComponent(c.neighborhood);a.textContent=c.neighborhood+' 지역 안내 →';article.append(a);const action=document.createElement('a');action.className='regional-case-detail';action.href=detail.href;action.textContent='현장 상세 보기 →';article.append(action);return article;
  }catch{return null;}}));
  list.replaceChildren(...cards.filter((c):c is HTMLElement=>c!==null));section.hidden=!list.childElementCount;
  }
