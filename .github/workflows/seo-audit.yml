@@ -46,3 +46,30 @@ jobs:
           curl -fsS -D /tmp/sitemap.headers "$base/sitemap-works.xml" -o /tmp/works.xml
           grep -i '^content-type: application/xml' /tmp/sitemap.headers
           python -c "import xml.etree.ElementTree as E; assert E.parse('/tmp/works.xml').getroot().tag == '{http://www.sitemaps.org/schemas/sitemap/0.9}urlset'"
+          curl -fsS "$base/works/" -o /tmp/works.html
+          python - <<'PY'
+          import xml.etree.ElementTree as E
+          from html.parser import HTMLParser
+          class Archive(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.robots=[]
+                  self.links=[]
+                  self.h1=0
+              def handle_starttag(self, tag, attrs):
+                  a=dict(attrs)
+                  if tag=='meta' and a.get('name')=='robots': self.robots.append(a.get('content',''))
+                  if tag=='a': self.links.append(a.get('href',''))
+                  if tag=='h1': self.h1+=1
+          p=Archive()
+          p.feed(open('/tmp/works.html').read())
+          urls={e.text for e in E.parse('/tmp/works.xml').getroot().iter('{http://www.sitemaps.org/schemas/sitemap/0.9}loc')}
+          origin='https://www.xn--ok0bl1wxvbj3ep16a.com'
+          listed=origin+'/works/' in urls
+          assert p.h1==1 and len(p.robots)==1
+          assert ('noindex' not in p.robots[0].split(',')) == listed
+          cases=[u for u in urls if u.startswith(origin+'/works/case/')]
+          if cases:
+              assert any(origin+link in urls for link in p.links if link.startswith('/works/case/'))
+          print('Archive robots and sitemap agree; public cases:',len(cases))
+          PY
