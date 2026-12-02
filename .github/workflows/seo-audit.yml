@@ -147,6 +147,28 @@ jobs:
               assert.ok(result.pointsBottom<=result.heroBottom,'Hero content clipped at '+width);
               await page.locator('.slide-arrow.next').click();
               assert.equal(await page.locator('#slide-index').textContent(),'02');
+              const query=page.locator('#region-query');
+              const results=page.locator('#region-results');
+              await query.fill('부산 개금동');
+              await results.locator('a').first().waitFor({state:'visible'});
+              assert.ok(decodeURIComponent(await results.locator('a').first().getAttribute('href')).endsWith('/부산진구/개금동'));
+              await query.press('ArrowDown');
+              assert.equal(await results.locator('a').first().evaluate(a=>a===document.activeElement),true);
+              await page.keyboard.press('Escape');
+              assert.equal(await results.isVisible(),false);
+              await query.fill('없는지역12345');
+              assert.equal(await results.locator('a').count(),0);
+              assert.ok((await results.textContent()).includes('검색 결과가 없습니다'));
+              await query.fill('');
+              assert.equal(await results.isVisible(),false);
+              await query.fill('해운대구');
+              await results.locator('a').first().waitFor({state:'visible'});
+              const before=page.url();
+              await query.dispatchEvent('keydown',{key:'Enter',isComposing:true});
+              assert.equal(page.url(),before);
+              await query.press('Enter');
+              await page.waitForURL(url=>decodeURIComponent(url.pathname).startsWith('/busan/해운대구'));
+              console.log('Region search and keyboard navigation verified',width);
               await page.close();
             }
           } finally {await browser.close();}
