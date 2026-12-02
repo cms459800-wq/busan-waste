@@ -200,7 +200,7 @@ jobs:
               });
               await page.goto('http://127.0.0.1:4321/',{waitUntil:'domcontentloaded'});
               await page.waitForTimeout(6000);
-              const metrics=await page.evaluate(()=>({lcpMs:window.lab.lcp,cls:window.lab.cls,lcpElement:window.lab.lcpElement,largestShifts:window.lab.shifts.sort((a,b)=>b.value-a.value).slice(0,5),failedImages:[...document.images].filter(i=>i.complete&&!i.naturalWidth).length,resources:performance.getEntriesByType('resource').length}));
+              const metrics=await page.evaluate(()=>({lcpMs:window.lab.lcp,cls:window.lab.cls,lcpElement:window.lab.lcpElement,largestShifts:window.lab.shifts.sort((a,b)=>b.value-a.value).slice(0,5),failedImages:[...document.images].filter(i=>i.complete&&!i.naturalWidth).length,resources:performance.getEntriesByType('resource').length,externalResources:performance.getEntriesByType('resource').filter(r=>new URL(r.name).origin!==location.origin).reduce((groups,r)=>{const host=new URL(r.name).hostname;const g=groups[host]??={requests:0,transferBytes:0,unreportedSizes:0};g.requests++;g.transferBytes+=r.transferSize;if(!r.transferSize)g.unreportedSizes++;return groups},{}),heroRequests:performance.getEntriesByType('resource').filter(r=>r.name.includes('photo-1504307651254-35680f356dfd')).map(r=>({url:r.name,transferBytes:r.transferSize,durationMs:Math.round(r.duration)}))}));
               console.log('Lab performance (dev server, external resources enabled)',width,JSON.stringify(metrics));
               await page.close();
             }
