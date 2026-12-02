@@ -53,6 +53,32 @@ else {
 }
 const expected=[...pages.keys()].filter(p=>p==='/'||/^\/services\/[^/]+$/.test(p)||/^\/busan\/[^/]+(?:\/[^/]+)?$/.test(p));
 const coreCount=expected.length;
+// Measure crawl paths using HTML links, excluding hidden search indexes.
+const coreSet=new Set(expected);
+const graph=new Map();
+for(const id of expected){
+ const {html,path}=pages.get(id);
+ const visible=html.replace(/<div\b[^>]*\bid=["']region-index["'][^>]*>[\s\S]*?<\/div>/gi,'');
+ const links=new Set();
+ for(const m of visible.matchAll(/<a\b[^>]*>/gi)){
+  const href=attrs(m[0]).href;if(!href)continue;
+  try{const u=new URL(href,origin+path);const target=key(u.pathname);if(u.origin===origin&&coreSet.has(target)&&target!==id)links.add(target);}catch{}
+ }
+ graph.set(id,links);
+}
+const depths=new Map([['/',0]]),queue=['/'];
+for(let i=0;i<queue.length;i++){const from=queue[i];for(const to of graph.get(from)??[]){if(!depths.has(to)){depths.set(to,depths.get(from)+1);queue.push(to);}}}
+for(const id of expected){
+ if(!depths.has(id))errors.push('Unreachable core page '+id);
+ else if(depths.get(id)>3)errors.push('Core page more than three clicks from home '+id);
+ if(/^\/busan\/[^/]+\/[^/]+$/.test(id)){
+  const parent=id.slice(0,id.lastIndexOf('/'));
+  if(!graph.get(parent)?.has(id))errors.push('District missing neighborhood link '+id);
+  if(!graph.get(id)?.has(parent))errors.push('Neighborhood missing district link '+id);
+ }
+}
+const crawlDepths=Object.fromEntries([0,1,2,3].map(d=>[d,[...depths.values()].filter(v=>v===d).length]));
+
 if(pages.has('/works'))errors.push('Work directory must be a runtime route');
 const admin=pages.get('/admin');
 if(!admin)errors.push('Missing admin page');
@@ -72,5 +98,5 @@ if(sitemap.has('/admin'))errors.push('Admin page must not appear in sitemap');
 for(const p of expected)if(!sitemap.has(p))errors.push('Sitemap missing '+p);
 for(const p of sitemap)if(!expected.includes(p))errors.push('Sitemap unexpected '+p);
 if(coreCount!==129)errors.push('Expected 129 core pages at current scope; found '+coreCount);
-console.log(JSON.stringify({htmlPages:pages.size,corePages:coreCount,indexablePages:expected.length,sitemapUrls:sitemap.size,errors:[...new Set(errors)],warnings},null,2));
+console.log(JSON.stringify({htmlPages:pages.size,corePages:coreCount,indexablePages:expected.length,sitemapUrls:sitemap.size,crawlDepths,reachableCorePages:depths.size,errors:[...new Set(errors)],warnings},null,2));
 if(errors.length)process.exitCode=1;
