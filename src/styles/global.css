@@ -108,3 +108,11 @@
 
 /* Reserve space for desktop hero content even with fallback fonts or text zoom. */
 @media(min-width:761px){.hero{height:auto;min-height:610px;padding-bottom:100px}.hero-content h1,.hero-content .hero-desc{overflow-wrap:anywhere}.slide-dots{bottom:65px}}
+
+/* Regional search: readable touch targets and keyboard focus without obscuring nearby links. */
+.region-results{top:calc(100% + 6px);border-radius:13px;overscroll-behavior:contain;scroll-padding:6px}
+.region-results a{display:flex;align-items:center;min-height:48px;line-height:1.6;font-size:14px;overflow-wrap:anywhere;word-break:keep-all}
+.region-results a:last-child{border-bottom:0}
+.region-results a:focus-visible{outline-offset:-4px;background:#eaf4ff}
+.reveal.reveal-pending:focus-within{opacity:1;transform:none}
+@media(max-width:760px){.region-results{position:static;margin-top:6px;max-height: min(320px,45vh);box-shadow:0 6px 16px #05295614}.region-results a{min-height:52px;padding:12px 14px;font-size:15px}.region-results p{line-height:1.7;font-size:14px}}
