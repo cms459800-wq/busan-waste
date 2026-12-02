@@ -3,7 +3,7 @@ export const prerender = false;
 import Base from '../../../layouts/Base.astro';
 import Header from '../../../components/Header.astro';
 import Footer from '../../../components/Footer.astro';
-import {fetchPublishedCase,getPhotoUrl,type RemoteCase} from '../../../data/remoteWorkCases';
+import {fetchPublishedCase,type RemoteCase} from '../../../data/remoteWorkCases';
 import {services} from '../../../data/site';
 Astro.response.headers.set('Cache-Control','private, no-store');
 let c:RemoteCase|null=null;
@@ -13,7 +13,7 @@ if(!c){Astro.response.status=unavailable?503:404;Astro.response.headers.set('X-R
 const service=c?services.find(s=>s.slug===c!.service):null;
 const title=c?c.title+' | 부산폐기물 작업 사례':unavailable?'작업 사례 조회 지연 | 부산폐기물':'작업 사례를 찾을 수 없습니다 | 부산폐기물';
 const description=c?(c.district+' '+c.neighborhood+' '+c.summary).replace(/\s+/g,' ').slice(0,150):'공개 작업 사례 목록에서 다른 현장을 확인해 주세요.';
-const photos=c?await Promise.all([c.before_path,c.after_path].map(async p=>{try{return await getPhotoUrl(p);}catch{return null;}})):[];
+const photos=c?['before','after'].map(kind=>'/works/image/'+encodeURIComponent(c!.id)+'/'+kind+'.webp'):[];
 const region=c?'/busan/'+encodeURIComponent(c.district)+'/'+encodeURIComponent(c.neighborhood):'/works/';
 ---
 <Base title={title} description={description} noindex={!c} breadcrumbs={[{name:'작업 사례',path:'/works/'},...(c?[{name:c.title,path:'/works/case/'+c.id}]:[])]}>
