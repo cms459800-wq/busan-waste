@@ -145,6 +145,14 @@ jobs:
               console.log('Responsive viewport',width,result);
               assert.ok(result.scrollWidth<=width+1,'Horizontal overflow at '+width);
               assert.ok(result.pointsBottom<=result.heroBottom,'Hero content clipped at '+width);
+              const bar=page.locator('.mobile-fixed');
+              if(width<=760){
+                assert.ok(await bar.isVisible(),'Mobile consultation bar missing');
+                const links=await bar.locator('a').evaluateAll(nodes=>nodes.map(a=>({height:a.getBoundingClientRect().height,width:a.getBoundingClientRect().width,href:a.getAttribute('href'),bottom:a.getBoundingClientRect().bottom})));
+                assert.ok(links.length>=2,'Missing consultation links');
+                assert.ok(links.every(a=>a.height>=52&&a.width>=44&&a.bottom<=900&&a.href),'Invalid mobile consultation target');
+                console.log('Mobile consultation targets verified',width,links.map(({height,width})=>({height,width})));
+              }else{assert.equal(await bar.isVisible(),false,'Mobile consultation bar visible on desktop');}
               await page.locator('.slide-arrow.next').click();
               assert.equal(await page.locator('#slide-index').textContent(),'02');
               const query=page.locator('#region-query');
