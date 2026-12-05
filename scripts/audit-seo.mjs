@@ -73,7 +73,10 @@ for(let i=0;i<samples.length;i++)for(let j=i+1;j<samples.length;j++){
  if(similarity>=0.8)pairs.push({a:a.id,b:b.id,similarity:Number(similarity.toFixed(3))});
 }
 pairs.sort((a,b)=>b.similarity-a.similarity);
-const contentSimilarity={regionalPages:samples.length,highSimilarityPairs:pairs.length,threshold:0.8,topPairs:pairs.slice(0,15),shortestProse:samples.sort((a,b)=>a.characters-b.characters).slice(0,5).map(({id,characters})=>({id,characters}))};
+const overlapCounts=new Map();
+for(const pair of pairs){for(const id of [pair.a,pair.b]){const row=overlapCounts.get(id)??{id,pairs:0,maxSimilarity:0};row.pairs++;row.maxSimilarity=Math.max(row.maxSimilarity,pair.similarity);overlapCounts.set(id,row);}}
+const priorityPages=[...overlapCounts.values()].sort((a,b)=>b.pairs-a.pairs||b.maxSimilarity-a.maxSimilarity||a.id.localeCompare(b.id,'ko')).slice(0,20);
+const contentSimilarity={regionalPages:samples.length,highSimilarityPairs:pairs.length,threshold:0.8,topPairs:pairs.slice(0,15),priorityPages,shortestProse:samples.sort((a,b)=>a.characters-b.characters).slice(0,5).map(({id,characters})=>({id,characters}))};
 
 // Measure crawl paths using HTML links, excluding hidden search indexes.
 const coreSet=new Set(expected);
