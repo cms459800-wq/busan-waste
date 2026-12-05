@@ -99,6 +99,23 @@ for(const id of expected){
   if(!graph.get(id)?.has(parent))errors.push('Neighborhood missing district link '+id);
  }
 }
+// Verify contextual service links separately from shared navigation.
+const servicePages=expected.filter(p=>p.startsWith('/services/'));
+let contextualServiceLinks=0;
+for(const id of servicePages){
+ const {html,path}=pages.get(id);
+ const links=new Set();
+ for(const m of html.matchAll(/<a\b[^>]*>/gi)){
+  if(!/\bdata-related-service(?:\s|=|>)/i.test(m[0]))continue;
+  const href=attrs(m[0]).href;
+  try{const u=new URL(href,origin+path);const target=key(u.pathname);
+   if(u.origin!==origin||!servicePages.includes(target)||target===id||u.search||u.hash)errors.push(id+' invalid related service link '+href);
+   else links.add(target);
+  }catch{errors.push(id+' invalid related service URL');}
+ }
+ if(links.size!==2)errors.push(id+' expected two distinct related services, found '+links.size);
+ contextualServiceLinks+=links.size;
+}
 const crawlDepths=Object.fromEntries([0,1,2,3].map(d=>[d,[...depths.values()].filter(v=>v===d).length]));
 
 if(pages.has('/works'))errors.push('Work directory must be a runtime route');
@@ -120,5 +137,5 @@ if(sitemap.has('/admin'))errors.push('Admin page must not appear in sitemap');
 for(const p of expected)if(!sitemap.has(p))errors.push('Sitemap missing '+p);
 for(const p of sitemap)if(!expected.includes(p))errors.push('Sitemap unexpected '+p);
 if(coreCount!==129)errors.push('Expected 129 core pages at current scope; found '+coreCount);
-console.log(JSON.stringify({htmlPages:pages.size,corePages:coreCount,indexablePages:expected.length,sitemapUrls:sitemap.size,contentSimilarity,crawlDepths,reachableCorePages:depths.size,errors:[...new Set(errors)],warnings},null,2));
+console.log(JSON.stringify({htmlPages:pages.size,corePages:coreCount,indexablePages:expected.length,sitemapUrls:sitemap.size,contentSimilarity,contextualServiceLinks,crawlDepths,reachableCorePages:depths.size,errors:[...new Set(errors)],warnings},null,2));
 if(errors.length)process.exitCode=1;
