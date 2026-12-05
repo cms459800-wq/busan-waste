@@ -153,6 +153,26 @@ jobs:
                 assert.ok(links.every(a=>a.height>=52&&a.width>=44&&a.bottom<=900&&a.href),'Invalid mobile consultation target');
                 console.log('Mobile consultation targets verified',width,links.map(({height,width})=>({height,width})));
               }else{assert.equal(await bar.isVisible(),false,'Mobile consultation bar visible on desktop');}
+              const form=page.locator('#quote-builder');
+              await form.locator('[name=district]').selectOption('부산진구');
+              await form.locator('[name=neighborhood]').selectOption('개금동');
+              for(const name of ['service','amount','access']) await form.locator('[name='+name+']').selectOption({index:1});
+              assert.ok((await page.locator('#quote-progress').textContent()).includes('4 / 4'));
+              await form.locator('button[type=submit]').click();
+              assert.ok(await page.locator('#quote-result').isVisible());
+              assert.ok((await page.locator('#quote-preview').textContent()).includes('부산 부산진구 개금동'));
+              await page.context().grantPermissions(['clipboard-read','clipboard-write']);
+              await page.locator('#quote-copy').click();
+              await page.waitForFunction(()=>document.querySelector('#quote-feedback').textContent.includes('복사했습니다'));
+              assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),await page.locator('#quote-preview').textContent());
+              await form.locator('[name=notes]').fill('테스트 현장');
+              assert.equal(await page.locator('#quote-result').isVisible(),false);
+              assert.equal(await page.locator('#quote-preview').textContent(),'');
+              await page.locator('#quote-reset').click();
+              assert.ok((await page.locator('#quote-progress').textContent()).includes('0 / 4'));
+              assert.equal(await form.locator('[name=neighborhood]').isDisabled(),true);
+              assert.equal(await page.evaluate(()=>sessionStorage.getItem('busan-waste-quote-v1')),null);
+              console.log('Quote form completion, clipboard and reset verified',width);
               await page.locator('.slide-arrow.next').click();
               assert.equal(await page.locator('#slide-index').textContent(),'02');
               const query=page.locator('#region-query');
